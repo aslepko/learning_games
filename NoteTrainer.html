@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Note Trainer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm, focused practice tool for a learner; big targets, no clutter.
+   IDEA: a flash card on a piano's music stand.
+   PICTURE: the card itself: a real staff and a real keyboard, drawn large.
+   COLOUR and TYPE: lacquer black band, white card, cobalt for "your pick", green/red for right/wrong. Atkinson Hyperlegible.
+   LAYOUT: band with modes and score, then one centred card: prompt on top, answer below. */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b0c10);--card:light-dark(#ffffff,#15171d);--ink:light-dark(#141414,#ececec);--mut:light-dark(#62656d,#a2a6b0);--line:light-dark(#dfe1e6,#2b2e37);--acc:#2f5bff;--ok:#12935a;--bad:#d33a2c;--band:#111216}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 "Atkinson Hyperlegible",system-ui,sans-serif;overflow-x:clip}
+button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
+button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{background:var(--band);color:#f3f3f3;padding:14px max(4vw,14px) 0}
+.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;max-width:1000px;margin:0 auto}
+.top h1{font-size:22px;margin:0;font-weight:700;letter-spacing:.2px}
+.score{margin-left:auto;display:flex;gap:16px;font-size:15px;color:#c9ccd4}
+.score b{color:#fff;font-size:18px}
+.gear{background:#23252c;border:0;border-radius:10px;min-height:44px;padding:0 14px;color:#fff}
+.modes{display:flex;gap:8px;overflow-x:auto;padding:14px 0;max-width:1000px;margin:0 auto;scrollbar-width:none}
+.modes button{flex:none;border:1px solid #33363f;background:transparent;color:#d8dae0;border-radius:999px;min-height:44px;padding:0 16px;font-size:15px;white-space:nowrap}
+.modes button.on{background:#fff;color:#111;border-color:#fff;font-weight:700}
+</style>
+<header class="top">
+  <div class="row">
+    <h1>Note Trainer</h1>
+    <div class="score" aria-live="polite"><span><b id="sOk">0</b>/<span id="sN">0</span> right</span><span>streak <b id="sStr">0</b></span><span>best <b id="sBest">0</b></span></div>
+    <button class="gamebtn" id="gameB" aria-pressed="false">Hangman</button>
+    <button class="gear" id="gear" aria-haspopup="dialog">Settings</button>
+  </div>
+  <nav class="modes" id="modes" aria-label="Practice mode"></nav>
+</header>
+
+<style>
+main{max-width:1000px;margin:0 auto;padding:clamp(16px,3vw,32px) max(4vw,14px) 40px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:clamp(16px,3vw,28px);box-shadow:0 6px 24px rgba(0,0,0,.06)}
+.lab{font-size:14px;color:var(--mut);margin:0 0 8px;font-weight:700}
+.ask{font-size:clamp(22px,3vw,28px);font-weight:700;margin:0 0 14px;line-height:1.2}
+.pane{display:flex;justify-content:center;align-items:center;min-height:120px}
+.pane svg{width:100%;height:auto;display:block;touch-action:none}
+.staff{max-width:560px}.keys{max-width:900px}
+.big{font-size:clamp(72px,12vw,120px);font-weight:700;line-height:1;display:flex;align-items:baseline;gap:6px}
+.big sub{font-size:.38em;color:var(--mut);vertical-align:baseline}
+.spk{border:1px solid var(--line);background:transparent;border-radius:12px;min-height:44px;min-width:44px;margin-left:18px;align-self:center;display:grid;place-items:center}
+.sep{height:1px;background:var(--line);margin:20px 0}
+.letters{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px;max-width:620px;margin:0 auto}
+.letters button{min-height:64px;border-radius:14px;border:2px solid var(--line);background:transparent;font-size:28px;font-weight:700}
+.letters button:hover{border-color:var(--acc)}
+.letters button.ok{background:var(--ok);border-color:var(--ok);color:#fff}
+.letters button.bad{background:var(--bad);border-color:var(--bad);color:#fff}
+.mic{display:flex;justify-content:center;gap:10px;align-items:center;margin-top:12px;color:var(--mut);font-size:15px;flex-wrap:wrap}
+.mic button{border:2px solid var(--line);background:transparent;border-radius:999px;min-height:48px;padding:0 18px;display:flex;gap:8px;align-items:center;font-weight:700}
+.mic button.live{border-color:var(--bad);color:var(--bad)}
+.foot{display:flex;align-items:center;gap:14px;margin-top:18px;min-height:52px;flex-wrap:wrap}
+.fb{font-size:19px;font-weight:700}.fb.ok{color:var(--ok)}.fb.bad{color:var(--bad)}
+.go{margin-left:auto;background:var(--acc);color:#fff;border:0;border-radius:12px;min-height:48px;padding:0 22px;font-weight:700}
+.go[hidden]{display:none}
+.tip{font-size:14px;color:var(--mut);text-align:center;margin-top:10px}
+/* staff + key drawing */
+.ink{color:var(--ink)}
+.n-ok{color:var(--ok)}.n-bad{color:var(--bad)}.n-ghost{color:var(--acc);opacity:.55}.n-sel{color:var(--acc)}.n-hint{color:var(--ok);opacity:.45}
+.wk{fill:#fff;stroke:#2a2a2a;stroke-width:1}.bk{fill:#16171b}
+.wk.mk{fill:#bcd0ff}.wk.ok{fill:#7fd6a8}.wk.bad{fill:#f3a39a}.wk.sel{fill:#bcd0ff}
+.bk.bad{fill:var(--bad)}
+.hit .wk:hover{fill:#e4ebff}.hit .bk:hover{fill:#3a3d47}
+.kl{font-size:9px;fill:#555;text-anchor:middle;pointer-events:none;font-family:inherit}
+</style>
+<style>
+.hm{display:none;grid-template-columns:auto minmax(0,1fr);gap:clamp(14px,3vw,28px);align-items:center;margin-bottom:16px;padding:14px clamp(14px,3vw,24px);border:1px solid var(--line);border-radius:18px;background:var(--card)}
+.hm.on{display:grid}
+.hm svg{width:clamp(96px,14vw,130px);height:auto;color:var(--ink)}
+.hm .p{stroke:currentColor;stroke-width:4;stroke-linecap:round;fill:none}
+.hm .p.new{stroke:var(--bad)}
+.word{display:flex;gap:clamp(6px,1.2vw,12px);flex-wrap:wrap}
+.word span{width:clamp(34px,6vw,52px);height:clamp(44px,7vw,62px);border-bottom:4px solid var(--ink);display:grid;place-items:center;font-size:clamp(26px,4.5vw,40px);font-weight:700}
+.word span.got{color:var(--ok)}.word span.lost{color:var(--bad)}
+.hmi{display:flex;gap:16px;flex-wrap:wrap;margin-top:10px;font-size:15px;color:var(--mut)}
+.hmi b{color:var(--ink)}
+.hmmsg{font-size:19px;font-weight:700;margin-top:6px}.hmmsg.ok{color:var(--ok)}.hmmsg.bad{color:var(--bad)}
+.gamebtn{background:#23252c;border:0;border-radius:10px;min-height:44px;padding:0 14px;color:#fff}
+.gamebtn.on{background:#fff;color:#111;font-weight:700}
+@media(max-width:520px){.hm{grid-template-columns:minmax(0,1fr);justify-items:center;text-align:center}.word,.hmi{justify-content:center}}
+</style>
+<main>
+  <section class="hm" id="hm" aria-live="polite">
+    <svg viewBox="0 0 120 140" id="gal" aria-label="hangman drawing"></svg>
+    <div>
+      <div class="word" id="word"></div>
+      <div class="hmi"><span>Misses <b id="hmMiss">0</b>/10</span><span>Words saved <b id="hmWon">0</b></span><span>Lost <b id="hmLost">0</b></span></div>
+      <div class="hmmsg" id="hmMsg"></div>
+    </div>
+  </section>
+  <section class="card" aria-live="polite">
+    <p class="lab" id="modeLab"></p>
+    <h2 class="ask" id="ask"></h2>
+    <div class="pane" id="prompt"></div>
+    <div class="sep"></div>
+    <div id="answer"></div>
+    <div class="foot">
+      <span class="fb" id="fb"></span>
+      <button class="go" id="check" hidden>Check</button>
+      <button class="go" id="next" hidden>Next</button>
+    </div>
+  </section>
+  <p class="tip" id="tip">Keyboard: type A–G to answer, Enter for next. On the staff, hover and click with a mouse, or tap, adjust and press Check on iPad.</p>
+</main>
+
+<style>
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:flex-start;justify-content:center;padding:5vh 14px;z-index:5;overflow:auto}
+.ov.open{display:flex}
+.dlg{background:var(--card);color:var(--ink);border-radius:18px;max-width:520px;width:100%;padding:22px;border:1px solid var(--line)}
+.dlg h2{margin:0 0 12px;font-size:22px}
+.grp{margin:14px 0}.grp>p{margin:0 0 6px;font-weight:700;font-size:15px}
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.seg button{border:2px solid var(--line);background:transparent;border-radius:10px;min-height:44px;padding:0 14px}
+.seg button.on{border-color:var(--acc);background:var(--acc);color:#fff}
+.tg{display:flex;align-items:center;gap:10px;min-height:44px;font-size:16px}
+.tg input{width:22px;height:22px;accent-color:var(--acc)}
+.small{font-size:14px;color:var(--mut)}
+.dlgf{display:flex;gap:10px;justify-content:space-between;margin-top:16px}
+.ghostbtn{border:2px solid var(--line);background:transparent;border-radius:12px;min-height:44px;padding:0 16px}
+</style>
+<div class="ov" id="ov" role="dialog" aria-modal="true" aria-labelledby="dlgT">
+  <div class="dlg">
+    <h2 id="dlgT">Settings</h2>
+    <div class="grp"><p>Clefs</p><div class="seg" id="clefSeg"></div><p class="small">Treble covers C4–C6, bass C2–C4, both C2–C6.</p></div>
+    <div class="grp">
+      <label class="tg"><input type="checkbox" id="oExact"> Ask for the exact octave (e.g. "C5") when the note is named</label>
+      <label class="tg"><input type="checkbox" id="oSpeak"> Speak named notes aloud</label>
+      <label class="tg"><input type="checkbox" id="oSound"> Play the note after each answer</label>
+      <label class="tg"><input type="checkbox" id="oAuto"> Go to the next card automatically after a right answer</label>
+      <label class="tg"><input type="checkbox" id="oHints"> Show letter names on the piano keys</label>
+      <label class="tg"><input type="checkbox" id="oCode"> Hangman: use a random secret code of note letters instead of real words</label>
+    </div>
+    <div class="grp"><p>Modes used in Mixed</p><div id="mixBox"></div></div>
+    <div class="grp"><p>Notes to work on</p><p class="small" id="weak"></p></div>
+    <div class="dlgf"><button class="ghostbtn" id="reset">Reset score</button><button class="go" id="close">Done</button></div>
+  </div>
+</div>
+
+<script>
+{
+const GC="M376 415l25 -145c3 -18 3 -18 29 -18c147 0 241 -113 241 -241c0 -113 -67 -198 -168 -238c-14 -6 -15 -5 -13 -17c11 -62 29 -157 29 -214c0 -170 -130 -200 -197 -200c-151 0 -190 98 -190 163c0 62 40 115 107 115c61 0 96 -47 96 -102c0 -58 -36 -85 -67 -94 c-23 -7 -32 -10 -32 -17c0 -13 26 -29 80 -29c59 0 159 18 159 166c0 47 -15 134 -27 201c-2 12 -4 11 -15 9c-20 -4 -46 -6 -69 -6c-245 0 -364 165 -364 339c0 202 153 345 297 464c12 10 11 12 9 24c-7 41 -14 106 -14 164c0 104 24 229 98 311c20 22 51 48 65 48 c11 0 37 -28 52 -50c41 -60 65 -146 65 -233c0 -153 -82 -280 -190 -381c-6 -6 -8 -7 -6 -19zM470 943c-61 0 -133 -96 -133 -252c0 -32 2 -66 6 -92c2 -13 6 -14 13 -8c79 69 174 159 174 270c0 55 -27 82 -60 82zM361 262l-21 128c-2 11 -4 12 -14 4 c-47 -38 -93 -75 -153 -142c-83 -94 -93 -173 -93 -232c0 -139 113 -236 288 -236c20 0 40 2 56 5c15 3 16 3 14 14l-50 298c-2 11 -4 12 -20 8c-61 -17 -100 -60 -100 -117c0 -46 30 -89 72 -107c7 -3 15 -6 15 -13c0 -6 -4 -11 -12 -11c-7 0 -19 3 -27 6 c-68 23 -115 87 -115 177c0 85 57 164 145 194c18 6 18 5 15 24zM430 103l49 -285c2 -12 4 -12 16 -6c56 28 94 79 94 142c0 88 -67 156 -148 163c-12 1 -13 -2 -11 -14z", FC="M252 262c173 0 279 -116 279 -290c0 -304 -260 -482 -506 -602c-6 -3 -12 -5 -17 -5c-9 0 -13 6 -13 12c0 8 6 13 15 18c233 133 371 289 371 568c0 157 -46 261 -152 261c-102 0 -162 -73 -162 -113c0 -10 3 -18 16 -18s23 7 50 7c49 0 96 -40 96 -104 c0 -62 -43 -106 -106 -106c-81 0 -123 69 -123 149c0 96 78 223 252 223zM629 180c31 0 55 -24 55 -55s-24 -55 -55 -55s-55 24 -55 55s24 55 55 55zM630 -71c31 0 54 -23 54 -54s-23 -54 -54 -54s-54 23 -54 54s23 54 54 54z", WN="M216 125c93 0 206 -52 206 -123c0 -70 -52 -127 -216 -127c-149 0 -206 60 -206 127c0 68 83 123 216 123zM111 63c-2 -8 -3 -16 -3 -24c0 -32 15 -66 35 -89c21 -28 58 -52 94 -52c10 0 21 1 31 4c33 8 46 36 46 67c0 60 -55 134 -124 134c-31 0 -68 -5 -79 -40z";
+const L="CDEFGAB", SEMI=[0,2,4,5,7,9,11], LO=14, HI=42, MID=28;
+const letter=i=>L[i%7], oct=i=>Math.floor(i/7), nm=i=>letter(i)+oct(i);
+const full=i=>i===MID?"middle C (C4)":nm(i);
+const MODES=[
+ {id:"sn",p:"staff",a:"name",t:"Staff → Name"},{id:"ns",p:"name",a:"staff",t:"Name → Staff"},
+ {id:"kn",p:"keys",a:"name",t:"Keys → Name"},{id:"nk",p:"name",a:"keys",t:"Name → Keys"},
+ {id:"ks",p:"keys",a:"staff",t:"Keys → Staff"},{id:"sk",p:"staff",a:"keys",t:"Staff → Keys"},
+ {id:"mix",t:"Random mix"}];
+const WORDS_H=["ACE","ADD","AGE","BAD","BAG","BED","BEE","BEG","CAB","DAB","DAD","EBB","EGG","FAD","FED","FEE","GAB","ACED","AGED","BABE","BEAD","BEEF","CAFE","CAGE","CEDE","DEAF","DEED","EDGE","FACE","FADE","FEED","ADAGE","ADDED","BADGE","CAGED","CEDED","DECAF","EDGED","EGGED","FACED","FADED","GAFFE","ACCEDE","BAGGED","BEADED","BEEFED","BEGGED","DABBED","DECADE","DEEDED","DEFACE","EFFACE","FACADE","ACCEDED","BAGGAGE","CABBAGE","DEFACED","EFFACED"];
+const PARTS=['<line x1="8" y1="132" x2="70" y2="132"/>','<line x1="24" y1="132" x2="24" y2="8"/>','<line x1="24" y1="8" x2="86" y2="8"/>','<line x1="86" y1="8" x2="86" y2="26"/>','<circle cx="86" cy="38" r="12"/>','<line x1="86" y1="50" x2="86" y2="88"/>','<line x1="86" y1="60" x2="70" y2="76"/>','<line x1="86" y1="60" x2="102" y2="76"/>','<line x1="86" y1="88" x2="72" y2="114"/>','<line x1="86" y1="88" x2="100" y2="114"/>'];
+let H=null,HS,recent=[];
+const load=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k));return v?Object.assign({},d,v):d}catch(e){return d}};
+const S=load("nt-set",{mode:"sn",clef:"both",exact:false,speak:true,sound:true,auto:true,hints:false,game:true,code:false,mix:["sn","ns","kn","nk","ks","sk"]});
+let ST=load("nt-stat",{n:0,ok:0,streak:0,best:0,miss:{}});
+HS=load("nt-hm",{won:0,lost:0});
+const save=()=>{try{localStorage.setItem("nt-set",JSON.stringify(S));localStorage.setItem("nt-stat",JSON.stringify(ST));localStorage.setItem("nt-hm",JSON.stringify(HS))}catch(e){}};
+const $=id=>document.getElementById(id);
+
+/* ---------- drawing ---------- */
+const SS=12,HB=6,B=124,NX=190,K=SS/250,BOT={treble:30,bass:18},RNG={treble:[-2,12],bass:[-4,10]};
+function noteG(idx,clef,cls){
+  const off=idx-BOT[clef],y=B-off*HB;let led="";
+  const ls=[];if(off<0)for(let l=-2;l>=off;l-=2)ls.push(l);if(off>8)for(let l=10;l<=off;l+=2)ls.push(l);
+  for(const l of ls){const ly=B-l*HB;led+=`<line x1="${NX-16}" x2="${NX+16}" y1="${ly}" y2="${ly}" stroke="currentColor" stroke-width="1.6"/>`}
+  return `<g class="${cls}" fill="currentColor">${led}<path transform="translate(${NX-422*K/2},${y}) scale(${K},${-K})" d="${WN}"/></g>`;
+}
+function staffSVG(clef,notes,id){
+  let s=`<svg class="staff ink" viewBox="0 0 300 172" ${id?`id="${id}"`:""} role="img" aria-label="${clef} staff">`;
+  for(let k=0;k<5;k++){const y=B-k*SS;s+=`<line x1="6" x2="294" y1="${y}" y2="${y}" stroke="currentColor" stroke-width="1.2"/>`}
+  s+=`<line x1="6" x2="6" y1="${B-4*SS}" y2="${B}" stroke="currentColor" stroke-width="1.6"/><line x1="294" x2="294" y1="${B-4*SS}" y2="${B}" stroke="currentColor" stroke-width="1.6"/>`;
+  s+=clef==="treble"?`<path fill="currentColor" transform="translate(16,${B-SS}) scale(${K},${-K})" d="${GC}"/>`:`<path fill="currentColor" transform="translate(16,${B-6*HB}) scale(${K},${-K})" d="${FC}"/>`;
+  for(const n of notes)s+=noteG(n.idx,clef,n.cls);
+  s+=`<g id="${id||"x"}G"></g>`;
+  if(id)s+=`<rect x="0" y="0" width="300" height="172" fill="transparent"/>`;
+  return s+"</svg>";
+}
+function keysSVG(marks,hit){
+  const KW=20,KH=112,n=HI-LO+1;let w="",b="";
+  for(let i=0;i<n;i++){const idx=LO+i,x=i*KW,m=marks[idx]||"";
+    w+=`<rect class="wk ${m}" data-k="${idx}" x="${x+.5}" y=".5" width="${KW-1}" height="${KH}" rx="2"/>`;
+    if(S.hints)w+=`<text class="kl" x="${x+KW/2}" y="${KH-8}">${letter(idx)==="C"?nm(idx):letter(idx)}</text>`;
+    if(idx===MID)w+=`<circle cx="${x+KW/2}" cy="${KH-(S.hints?22:10)}" r="2.6" fill="#2f5bff"/>`;
+    if("CDFGA".includes(letter(idx))&&i<n-1)b+=`<rect class="bk ${marks["b"+idx]||""}" data-b="${idx}" x="${x+KW-6}" y=".5" width="12" height="70" rx="1.5"/>`;
+  }
+  return `<svg class="keys${hit?" hit":""}" viewBox="0 0 ${n*KW+1} ${KH+1}" role="img" aria-label="piano keyboard C2 to C6">${w}${b}</svg>`;
+}
+
+/* ---------- audio + speech ---------- */
+let AC=null;
+function tone(idx){if(!S.sound)return;try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();
+  const f=440*Math.pow(2,(12*(oct(idx)+1)+SEMI[idx%7]-69)/12),t=AC.currentTime,g=AC.createGain();
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.35,t+.01);g.gain.exponentialRampToValueAtTime(.001,t+1.4);g.connect(AC.destination);
+  [[1,"triangle"],[2,"sine"]].forEach(([m,ty],j)=>{const o=AC.createOscillator(),gg=AC.createGain();o.type=ty;o.frequency.value=f*m;gg.gain.value=j?.25:1;o.connect(gg);gg.connect(g);o.start(t);o.stop(t+1.5)});}catch(e){}}
+let TTS=null,DIC=null;
+function say(text){if(!S.speak)return;
+  const web=()=>{try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.rate=.9;speechSynthesis.speak(u)}catch(e){}};
+  if(TTS)TTS.speak(text).catch(web);else web();}
+const spoken=i=>S.exact?(i===MID?"Middle C":`${letter(i)}, ${oct(i)}`):`${letter(i)}.`;
+
+/* ---------- questions ---------- */
+let Q=null,last=-1;
+function pool(){const a=[];const lo=S.clef==="treble"?28:LO,hi=S.clef==="bass"?28:HI;for(let i=lo;i<=hi;i++)a.push(i);return a}
+function pick(){let p=pool().filter(i=>i!==last||pool().length<2);
+  if(S.game&&H&&!H.over&&Math.random()<.65){const need=[...new Set(H.word)].filter(c=>!H.rev.has(c));const q=p.filter(i=>need.includes(letter(i)));if(q.length)p=q}
+  let tot=0;const w=p.map(i=>{const v=1+2*(ST.miss[i]||0);tot+=v;return v});
+  let r=Math.random()*tot;for(let k=0;k<p.length;k++){r-=w[k];if(r<=0)return p[k]}return p[p.length-1]}
+function clefFor(i){if(i<MID)return"bass";if(i>MID)return"treble";return S.clef==="both"?(Math.random()<.5?"treble":"bass"):S.clef}
+function newWord(){let w;
+  if(S.code){do{const n=5+Math.floor(Math.random()*3);w="";for(let i=0;i<n;i++)w+=L[Math.floor(Math.random()*7)]}while(new Set(w).size<4)}
+  else{recent=recent.filter(x=>WORDS_H.includes(x));do{w=WORDS_H[Math.floor(Math.random()*WORDS_H.length)]}while(recent.includes(w));recent.push(w);if(recent.length>20)recent.shift()}H={word:w,rev:new Set(),miss:0,over:null,fresh:-1}}
+function drawHM(){const on=!!S.game;$("hm").classList.toggle("on",on);$("gameB").classList.toggle("on",on);$("gameB").setAttribute("aria-pressed",on);
+  if(!on||!H)return;
+  $("gal").innerHTML=PARTS.slice(0,H.miss).map((pt,i)=>pt.replace("<","<g class=\"p"+(i===H.fresh?" new":"")+"\"><").replace(/\/>$/,"/></g>")).join("");
+  $("word").innerHTML=[...H.word].map(c=>{const g=H.rev.has(c);return`<span class="${g?"got":H.over==="lose"?"lost":""}">${g||H.over?c:""}</span>`}).join("");
+  $("hmMiss").textContent=H.miss;$("hmWon").textContent=HS.won;$("hmLost").textContent=HS.lost;
+  const m=$("hmMsg");m.className="hmmsg"+(H.over==="win"?" ok":H.over==="lose"?" bad":"");
+  m.textContent=H.over==="win"?`Saved! The ${S.code?"code":"word"} was ${H.word}.`:H.over==="lose"?`Hanged. The ${S.code?"code":"word"} was ${H.word}.`:`Each right note can uncover its letter in the ${S.code?"secret code":"word"}. Each wrong one adds a line.`;}
+function newQ(){
+  if(S.game&&(!H||H.over))newWord();
+  if(H)H.fresh=-1;
+  let m=MODES.find(x=>x.id===S.mode);
+  if(m.id==="mix"){const ok=MODES.filter(x=>S.mix.includes(x.id));m=(ok.length?ok:MODES.slice(0,6))[Math.floor(Math.random()*(ok.length||6))]}
+  const idx=pick();last=idx;
+  Q={m,idx,clef:clefFor(idx),done:false,sel:null,pick:null};
+  render();drawHM();if(m.p==="name")say(spoken(idx));
+}
+const exactNeeded=()=>Q.m.p!=="name"||S.exact;
+function askText(){const m=Q.m,x=S.exact?full(Q.idx):letter(Q.idx);
+  return{sn:"Which note is this?",kn:"Which note is this key?",ns:`Put ${x} on the staff`,nk:`Find ${x} on the keyboard`,ks:"Put this key's note on the staff",sk:"Find this note on the keyboard"}[m.id]}
+
+/* ---------- render ---------- */
+function render(){
+  const m=Q.m,d=Q.done;
+  $("modeLab").textContent=(S.mode==="mix"?"Mixed · ":"")+m.t;
+  $("ask").textContent=askText();
+  // prompt
+  if(m.p==="staff")$("prompt").innerHTML=staffSVG(Q.clef,[{idx:Q.idx,cls:""}]);
+  else if(m.p==="keys")$("prompt").innerHTML=keysSVG({[Q.idx]:"mk"},false);
+  else{$("prompt").innerHTML=`<div class="big">${letter(Q.idx)}${S.exact?`<sub>${Q.idx===MID?"4 · middle C":oct(Q.idx)}</sub>`:""}</div><button class="spk" id="spk" aria-label="Say it again"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12"/></svg></button>`;
+    $("spk").onclick=()=>{const o=S.speak;S.speak=true;say(spoken(Q.idx));S.speak=o}}
+  // answer
+  const A=$("answer");
+  if(m.a==="name"){
+    A.innerHTML=`<div class="letters">${[..."CDEFGAB"].map(c=>{let k="";if(d){if(c===letter(Q.idx))k="ok";else if(c===Q.pick)k="bad"}return`<button data-l="${c}" class="${k}">${c}</button>`}).join("")}</div>`+
+      (micOK()?`<div class="mic"><button id="micB" class="${listening?"live":""}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>${listening?"Listening…":"Say it"}</button><span id="heard"></span></div>`:"");
+    A.querySelectorAll("[data-l]").forEach(b=>b.onclick=()=>answer(b.dataset.l));
+    if($("micB"))$("micB").onclick=mic;
+  }else if(m.a==="staff"){
+    const notes=[];
+    if(d){const ok=Q.pick!==null&&judge(Q.pick);notes.push({idx:Q.pick,cls:ok?"n-ok":"n-bad"});if(!ok)notes.push({idx:target(Q.pick),cls:"n-ok"})}
+    A.innerHTML=`<div class="pane">${staffSVG(Q.clef,notes,d?null:"aS")}</div>`;
+    if(!d)wireStaff();
+  }else{
+    const mk={};if(d){if(Q.pick==="black")mk["b"+Q.blk]="bad";else if(Q.pick!==null)mk[Q.pick]=judge(Q.pick)?"ok":"bad";if(!(Q.pick!==null&&Q.pick!=="black"&&judge(Q.pick)))mk[target(typeof Q.pick==="number"?Q.pick:Q.idx)]="ok"}
+    A.innerHTML=`<div class="pane">${keysSVG(mk,!d)}</div>`;
+    if(!d)A.querySelectorAll("[data-k],[data-b]").forEach(r=>r.onclick=()=>{if(r.dataset.b){Q.blk=+r.dataset.b;answer("black")}else answer(+r.dataset.k)});
+  }
+  $("check").hidden=!(m.a==="staff"&&!d&&Q.sel!==null);
+  $("next").hidden=!d;if(!d)$("next").textContent="Next";
+  if(!d)$("fb").textContent="",$("fb").className="fb";
+  $("sOk").textContent=ST.ok;$("sN").textContent=ST.n;$("sStr").textContent=ST.streak;$("sBest").textContent=ST.best;
+}
+function wireStaff(){
+  const svg=$("aS"),g=$("aSG"),clef=Q.clef,[lo,hi]=RNG[clef];
+  const at=e=>{const p=svg.createSVGPoint();p.x=e.clientX;p.y=e.clientY;const q=p.matrixTransform(svg.getScreenCTM().inverse());
+    return BOT[clef]+Math.max(lo,Math.min(hi,Math.round((B-q.y)/HB)))};
+  const show=(i,c)=>{g.innerHTML=i===null?"":noteG(i,clef,c)};
+  if(Q.sel!==null)show(Q.sel,"n-sel");
+  let drag=false;
+  svg.addEventListener("pointermove",e=>{if(e.pointerType==="mouse"){show(at(e),"n-ghost")}else if(drag){Q.sel=at(e);show(Q.sel,"n-sel")}});
+  svg.addEventListener("pointerleave",e=>{if(e.pointerType==="mouse")show(Q.sel,"n-sel")});
+  svg.addEventListener("pointerdown",e=>{if(e.pointerType==="mouse"){answer(at(e));return}
+    drag=true;try{svg.setPointerCapture(e.pointerId)}catch(_){}Q.sel=at(e);show(Q.sel,"n-sel")});
+  svg.addEventListener("pointerup",e=>{if(e.pointerType!=="mouse"){drag=false;$("check").hidden=false}});
+}
+
+/* ---------- judging ---------- */
+function judge(v){if(v==="black")return false;if(Q.m.a==="name")return v===letter(Q.idx);return exactNeeded()?v===Q.idx:letter(v)===letter(Q.idx)}
+function target(near){if(exactNeeded()||Q.m.a!=="staff"&&Q.m.a!=="keys")return Q.idx;
+  let c=[];if(Q.m.a==="staff"){const[lo,hi]=RNG[Q.clef];for(let o=lo;o<=hi;o++){const i=BOT[Q.clef]+o;if(letter(i)===letter(Q.idx))c.push(i)}}
+  else for(let i=LO;i<=HI;i++)if(letter(i)===letter(Q.idx))c.push(i);
+  return c.reduce((a,b)=>Math.abs(b-near)<Math.abs(a-near)?b:a,c[0]);}
+let timer=null;
+function answer(v){
+  if(!Q||Q.done)return;
+  Q.done=true;Q.pick=v;const ok=judge(v);
+  ST.n++;if(ok){ST.ok++;ST.streak++;ST.best=Math.max(ST.best,ST.streak);if(ST.miss[Q.idx])ST.miss[Q.idx]--}else{ST.streak=0;ST.miss[Q.idx]=(ST.miss[Q.idx]||0)+1}
+  if(S.game&&H&&!H.over){
+    if(ok){const c=letter(Q.idx);if(H.word.includes(c))H.rev.add(c);if([...H.word].every(x=>H.rev.has(x))){H.over="win";HS.won++}}
+    else{H.fresh=H.miss;H.miss++;if(H.miss>=PARTS.length){H.over="lose";HS.lost++}}
+  }
+  save();render();drawHM();
+  const t=typeof v==="number"&&!ok&&!exactNeeded()?target(v):Q.idx;
+  const fb=$("fb");fb.className="fb "+(ok?"ok":"bad");
+  if(ok)fb.textContent=`Yes, that's ${full(typeof v==="number"?v:Q.idx)}.`;
+  else{let you="";if(v==="black")you="That's a black key. ";else if(typeof v==="number")you=`You picked ${nm(v)}. `;else you=`You said ${v}. `;fb.textContent=`${you}The answer is ${full(t)}.`}
+  tone(typeof v==="number"&&ok?v:t);
+  clearTimeout(timer);
+  if(H&&H.over&&S.game){$("next").textContent="New word";$("next").focus({preventScroll:true});return}
+  $("next").textContent="Next";
+  if(ok&&S.auto)timer=setTimeout(newQ,1100);else $("next").focus({preventScroll:true});
+}
+$("gameB").onclick=()=>{S.game=!S.game;save();H=null;clearTimeout(timer);newQ()};
+$("next").onclick=()=>{clearTimeout(timer);newQ()};
+$("check").onclick=()=>{if(Q.sel!==null)answer(Q.sel)};
+document.addEventListener("keydown",e=>{
+  if($("ov").classList.contains("open")){if(e.key==="Escape")closeSet();return}
+  if(e.metaKey||e.ctrlKey||e.altKey)return;
+  const k=e.key.toUpperCase();
+  if(Q&&!Q.done&&Q.m.a==="name"&&"ABCDEFG".includes(k)&&k.length===1){e.preventDefault();answer(k)}
+  else if(e.key==="Enter"||e.key===" "){if(Q&&Q.done){e.preventDefault();clearTimeout(timer);newQ()}else if(Q&&Q.sel!==null){e.preventDefault();answer(Q.sel)}}
+});
+
+/* ---------- voice answers ---------- */
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let srBroken=false,listening=false;
+const micOK=()=>!!DIC||(!!SR&&!srBroken);
+const WORDS={a:"A",ay:"A",eh:"A",hey:"A",b:"B",be:"B",bee:"B",c:"C",see:"C",sea:"C",si:"C",d:"D",dee:"D",e:"E",ee:"E",f:"F",ef:"F",eff:"F",g:"G",gee:"G",ji:"G",jee:"G"};
+function heard(text){const w=String(text).toLowerCase().replace(/[^a-z ]/g," ").trim().split(/\s+/);for(let i=w.length-1;i>=0;i--)if(WORDS[w[i]])return WORDS[w[i]];return null}
+function setHeard(t){const h=$("heard");if(h)h.textContent=t}
+function gotSpeech(t){const l=heard(t);if(l&&Q&&!Q.done&&Q.m.a==="name"){stopMic();answer(l)}else setHeard(`Heard "${t}". Try again or tap a letter.`)}
+function stopMic(){listening=false;try{DIC&&DIC.stop().catch(()=>{})}catch(e){}const b=$("micB");if(b){b.classList.remove("live")}}
+function mic(){
+  if(listening){stopMic();render();return}
+  if(DIC){DIC.start().catch(err=>{listening=false;render();setHeard("Voice input was turned off. Tap or type the letter.")});listening=true;render();return}
+  try{const r=new SR();r.lang="en-US";r.maxAlternatives=5;r.interimResults=false;
+    r.onresult=e=>{listening=false;const alts=[...e.results[0]].map(a=>a.transcript);const hit=alts.map(heard).find(Boolean);hit&&Q&&!Q.done?answer(hit):(render(),setHeard(`Heard "${alts[0]}". Try again.`))};
+    r.onerror=e=>{listening=false;if(e.error==="not-allowed"||e.error==="service-not-allowed")srBroken=true;render();setHeard(srBroken?"The microphone isn't available here. Tap or type the letter.":"Didn't catch that.")};
+    r.onend=()=>{if(listening){listening=false;render()}};
+    r.start();listening=true;render();}catch(e){srBroken=true;render()}
+}
+
+/* ---------- settings ---------- */
+function modesBar(){$("modes").innerHTML=MODES.map(m=>`<button data-m="${m.id}" class="${S.mode===m.id?"on":""}">${m.t}</button>`).join("");
+  $("modes").querySelectorAll("button").forEach(b=>b.onclick=()=>{S.mode=b.dataset.m;save();modesBar();clearTimeout(timer);newQ()})}
+function openSet(){
+  $("clefSeg").innerHTML=[["treble","Treble"],["bass","Bass"],["both","Both"]].map(([v,t])=>`<button data-c="${v}" class="${S.clef===v?"on":""}">${t}</button>`).join("");
+  $("clefSeg").querySelectorAll("button").forEach(b=>b.onclick=()=>{S.clef=b.dataset.c;save();openSet()});
+  [["oExact","exact"],["oSpeak","speak"],["oSound","sound"],["oAuto","auto"],["oHints","hints"],["oCode","code"]].forEach(([id,k])=>{const c=$(id);c.checked=!!S[k];c.onchange=()=>{S[k]=c.checked;if(k==="code")H=null;save()}});
+  $("mixBox").innerHTML=MODES.slice(0,6).map(m=>`<label class="tg"><input type="checkbox" data-x="${m.id}" ${S.mix.includes(m.id)?"checked":""}> ${m.t}</label>`).join("");
+  $("mixBox").querySelectorAll("input").forEach(c=>c.onchange=()=>{S.mix=[...$("mixBox").querySelectorAll("input:checked")].map(x=>x.dataset.x);save()});
+  const w=Object.entries(ST.miss).filter(([,v])=>v>0).sort((a,b)=>b[1]-a[1]).slice(0,8).map(([i,v])=>`${nm(+i)} (${v})`);
+  $("weak").textContent=w.length?w.join(", ")+". These come up more often until you get them right.":"No trouble spots yet. Missed notes will show here and come up more often.";
+  $("ov").classList.add("open");
+}
+function closeSet(){$("ov").classList.remove("open");clearTimeout(timer);newQ()}
+$("gear").onclick=openSet;$("close").onclick=closeSet;
+$("ov").addEventListener("click",e=>{if(e.target===$("ov"))closeSet()});
+$("reset").onclick=()=>{ST={n:0,ok:0,streak:0,best:0,miss:{}};save();openSet();render()};
+
+modesBar();newQ();
+if(window.claude&&claude.use){
+  claude.use("tts").then(t=>{TTS=t}).catch(()=>{});
+  claude.use("dictation").then(d=>{if(!d)return;DIC=d;
+    d.onFinal(({text})=>gotSpeech(text));d.onPartial(({text})=>setHeard(text));
+    d.onState(({state})=>{const was=listening;listening=state==="listening";if(was!==listening&&Q&&Q.m.a==="name"&&!Q.done){const h=$("heard")?.textContent;render();setHeard(h||"")}});
+    if(Q&&Q.m.a==="name"&&!Q.done)render();}).catch(()=>{});
+}
+}
+</script>
+</body>
+</html>
